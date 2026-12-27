@@ -3,28 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LocalChat Room Pendek — IndexedDB</title>
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>LocalChat Room — PWA</title>
   <style>
     :root { --primary: #0f766e; --bg: #f1f5f9; --card: #fff; --text: #0f172a; --muted: #64748b; --border: #cbd5e1; --me: #dcfce7; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
-    header { background: var(--primary); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    header { background: var(--primary); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .toolbar { background: var(--card); border-bottom: 1px solid #e2e8f0; padding: 8px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
     .btn-danger { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
     .progress { height: 4px; background: #e2e8f0; display: none; }
     .progress > div { height: 100%; width: 0%; background: var(--primary); }
     #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .msg { max-width: 82%; padding: 10px 12px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-break: break-word; }
+    .msg { max-width: 84%; padding: 10px 12px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-break: break-word; }
     .msg.me { align-self: flex-end; background: var(--me); }
     .sender { font-size: 0.72rem; font-weight: 700; color: var(--primary); margin-bottom: 3px; }
     .time { font-size: 0.68rem; color: var(--muted); text-align: right; margin-top: 4px; }
-    .msg img { max-width: 100%; border-radius: 8px; margin-top: 6px; display: block; }
-    .file-link { display: block; margin-top: 6px; padding: 8px; border-radius: 8px; background: rgba(15,23,42,0.05); color: inherit; text-decoration: none; font-size: 0.82rem; }
+    .msg img, .msg video { max-width: 100%; max-height: 280px; border-radius: 8px; margin-top: 6px; display: block; background: #000; }
+    .file-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px; border-radius: 8px; background: rgba(15,23,42,0.05); font-size: 0.8rem; }
+    .file-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     footer { background: var(--card); border-top: 1px solid #e2e8f0; padding: 10px 12px; display: flex; gap: 8px; }
     footer input[type="text"] { flex: 1; padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); align-items: center; justify-content: center; padding: 14px; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); align-items: center; justify-content: center; padding: 14px; z-index: 20; }
     .modal.open { display: flex; }
     .card { background: var(--card); width: 100%; max-width: 400px; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .card input { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; text-transform: uppercase; letter-spacing: 2px; text-align: center; }
@@ -42,6 +45,7 @@
 
   <div class="toolbar">
     <button class="btn btn-primary" type="button" onclick="openModal()">Room Kode Pendek</button>
+    <button class="btn" id="btn-install" type="button" style="display:none;" onclick="installPWA()">Install App</button>
     <button class="btn" type="button" onclick="changeName()">Ubah Nama</button>
     <button class="btn btn-danger" type="button" onclick="clearDB()">Hapus Chat</button>
   </div>
@@ -50,7 +54,7 @@
   <div id="chat"></div>
 
   <footer>
-    <input type="file" id="file-input" hidden onchange="sendFile(event)" />
+    <input type="file" id="file-input" accept="image/*,video/*,.pdf,.zip,.doc,.docx,.xls,.xlsx,.txt" hidden onchange="sendFile(event)" />
     <button class="btn" type="button" onclick="document.getElementById('file-input').click()">+</button>
     <input type="text" id="msg-input" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter') sendText()" />
     <button class="btn btn-primary" type="button" onclick="sendText()">Kirim</button>
@@ -70,6 +74,25 @@
   </div>
 
   <script>
+    // PWA Install Prompt & Service Worker
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("btn-install").style.display = "inline-flex";
+    });
+    async function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("btn-install").style.display = "none";
+    }
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    }
+
+    // Identitas
     let myName = localStorage.getItem("lc_name") || ("User-" + Math.floor(100 + Math.random() * 900));
     localStorage.setItem("lc_name", myName);
     const lblUser = document.getElementById("lbl-user");
@@ -80,6 +103,7 @@
       if (n && n.trim()) { myName = n.trim(); localStorage.setItem("lc_name", myName); updateUserLabel(); }
     }
 
+    // IndexedDB
     let db;
     const reqDB = indexedDB.open("LocalChatRoomDB", 1);
     reqDB.onupgradeneeded = (e) => e.target.result.createObjectStore("msgs", { keyPath: "id", autoIncrement: true });
@@ -99,25 +123,44 @@
       tx.objectStore("msgs").clear();
       tx.oncomplete = () => { document.getElementById("chat").innerHTML = ""; };
     }
+
     const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtSize = (n = 0) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+
     function renderMsg(m) {
       const chat = document.getElementById("chat");
       const div = document.createElement("div");
       div.className = "msg " + (m.isMe ? "me" : "");
       const t = new Date(m.ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
       let html = `<div class="sender">${esc(m.sender)}</div>`;
-      if (m.kind === "text") html += `<div>${esc(m.text)}</div>`;
-      else {
+
+      if (m.kind === "text") {
+        html += `<div>${esc(m.text)}</div>`;
+      } else {
+        const mime = m.mime || "application/octet-stream";
         const url = URL.createObjectURL(m.blob);
-        if ((m.mime || "").startsWith("image/")) html += `<img src="${url}" alt="${esc(m.name)}" />`;
-        html += `<a class="file-link" href="${url}" download="${esc(m.name)}">Unduh: ${esc(m.name)}</a>`;
+
+        if (mime.startsWith("video/")) {
+          html += `<video controls playsinline preload="metadata" src="${url}"></video>`;
+        } else if (mime.startsWith("image/")) {
+          html += `<img src="${url}" alt="${esc(m.name)}" />`;
+        }
+
+        const label = mime.startsWith("image/") ? "Simpan Foto" : "Download";
+        html += `
+          <div class="file-actions">
+            <div class="file-meta" title="${esc(m.name)}"><strong>${esc(m.name)}</strong> (${fmtSize(m.size)})</div>
+            <a class="btn" href="${url}" download="${esc(m.name)}">${label}</a>
+          </div>`;
       }
+
       html += `<div class="time">${t}</div>`;
       div.innerHTML = html;
       chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
     }
 
+    // WebRTC + Room Signaling
     let pc = null, dc = null, pollTimer = null, incoming = null, chunks = [], recvBytes = 0;
     const setStatus = (s) => { document.getElementById("status").textContent = s; };
     const setInfo = (s) => { document.getElementById("info").textContent = s; };
@@ -147,7 +190,7 @@
           setProgress((recvBytes / incoming.size) * 100);
           if (recvBytes >= incoming.size) {
             const blob = new Blob(chunks, { type: incoming.mime });
-            const m = { isMe: false, sender: incoming.sender, kind: "file", name: incoming.name, mime: incoming.mime, blob, ts: Date.now() };
+            const m = { isMe: false, sender: incoming.sender, kind: "file", name: incoming.name, size: incoming.size, mime: incoming.mime, blob, ts: Date.now() };
             await saveMsg(m); renderMsg(m);
             incoming = null; chunks = []; recvBytes = 0;
             setTimeout(() => setProgress(0), 300);
@@ -225,9 +268,10 @@
       const file = e.target.files[0];
       e.target.value = "";
       if (!file || !dc || dc.readyState !== "open") return alert("Hubungkan room dulu.");
-      const m = { isMe: true, sender: myName, kind: "file", name: file.name, mime: file.type || "application/octet-stream", blob: file, ts: Date.now() };
+      const mime = file.type || "application/octet-stream";
+      const m = { isMe: true, sender: myName, kind: "file", name: file.name, size: file.size, mime, blob: file, ts: Date.now() };
       await saveMsg(m); renderMsg(m);
-      dc.send(JSON.stringify({ kind: "file-meta", sender: myName, name: file.name, size: file.size, mime: m.mime }));
+      dc.send(JSON.stringify({ kind: "file-meta", sender: myName, name: file.name, size: file.size, mime }));
       const buf = await file.arrayBuffer();
       let off = 0;
       const chunk = 16384;
