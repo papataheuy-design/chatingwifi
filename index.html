@@ -3,508 +3,613 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LocalChat Offline (Wi-Fi P2P + IndexedDB)</title>
+  <title>LocalChat Wi-Fi P2P</title>
+  <!-- Library ringan untuk generate & scan QR Code (opsional, tetap jalan pakai Copy-Paste jika offline total) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --primary: #0f766e;
       --primary-dark: #115e59;
       --bg: #f1f5f9;
       --card: #ffffff;
-      --text: #0f172a;
+      --text: #1e293b;
       --muted: #64748b;
-      --border: #cbd5e1;
-      --me: #dcfce7;
-      --peer: #ffffff;
+      --bubble-me: #dcfce7;
+      --bubble-peer: #ffffff;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
 
+    /* Header */
     header {
-      background: var(--primary); color: #fff; padding: 12px 16px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--primary); color: white; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     }
-    header h1 { font-size: 1rem; font-weight: 700; }
-    .sub { font-size: 0.76rem; opacity: 0.92; margin-top: 2px; }
-    .sub button { background: none; border: none; color: #a7f3d0; text-decoration: underline; cursor: pointer; font-size: inherit; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem;
-      background: rgba(255,255,255,0.18); padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+    header h1 { font-size: 1.05rem; font-weight: 600; }
+    .status-badge {
+      font-size: 0.75rem; padding: 4px 10px; border-radius: 99px;
+      background: rgba(255,255,255,0.2); display: flex; align-items: center; gap: 6px;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: #f87171; }
-    .dot.ok { background: #4ade80; }
+    .dot.connected { background: #4ade80; }
 
+    /* Top Bar Actions */
     .toolbar {
-      background: var(--card); border-bottom: 1px solid #e2e8f0; padding: 8px 12px;
-      display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      background: var(--card); padding: 8px 12px; border-bottom: 1px solid #e2e8f0;
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;
     }
     .btn {
-      border: 1px solid var(--border); background: #f8fafc; color: var(--text);
-      padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      border: none; border-radius: 8px; padding: 8px 12px; font-size: 0.85rem;
+      font-weight: 600; cursor: pointer; transition: 0.15s;
     }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary { background: var(--primary); color: white; }
     .btn-primary:hover { background: var(--primary-dark); }
-    .btn-danger { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+    .btn-outline { background: #f8fafc; border: 1px solid #cbd5e1; color: var(--text); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
 
-    .progress { height: 4px; background: #e2e8f0; display: none; }
-    .progress > div { height: 100%; width: 0%; background: var(--primary); transition: width 0.12s; }
-
-    #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    /* Chat Area */
+    #chat-box {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
     .msg {
-      max-width: 82%; padding: 10px 12px; border-radius: 12px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-break: break-word;
+      max-width: 80%; padding: 10px 12px; border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-wrap: break-word; position: relative;
     }
-    .msg.me { align-self: flex-end; background: var(--me); border-bottom-right-radius: 3px; }
-    .msg.peer { align-self: flex-start; background: var(--peer); border-bottom-left-radius: 3px; }
-    .sender { font-size: 0.72rem; font-weight: 700; color: var(--primary-dark); margin-bottom: 3px; }
-    .text { font-size: 0.92rem; line-height: 1.42; white-space: pre-wrap; }
-    .time { font-size: 0.68rem; color: var(--muted); text-align: right; margin-top: 4px; }
+    .msg.me { align-self: flex-end; background: var(--bubble-me); border-bottom-right-radius: 2px; }
+    .msg.peer { align-self: flex-start; background: var(--bubble-peer); border-bottom-left-radius: 2px; }
+    .msg-sender { font-size: 0.72rem; font-weight: 700; color: var(--primary); margin-bottom: 3px; }
+    .msg-text { font-size: 0.92rem; line-height: 1.4; white-space: pre-wrap; }
+    .msg-time { font-size: 0.68rem; color: var(--muted); text-align: right; margin-top: 4px; }
     .msg img { max-width: 100%; border-radius: 8px; margin-top: 6px; display: block; }
-    .file-link {
-      display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 10px;
-      border-radius: 8px; background: rgba(15,23,42,0.05); color: inherit; text-decoration: none; font-size: 0.82rem;
+    .file-card {
+      display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.04);
+      padding: 8px 10px; border-radius: 8px; margin-top: 6px; text-decoration: none; color: inherit;
     }
+    .file-icon { font-size: 1.4rem; }
+    .file-info { font-size: 0.82rem; overflow: hidden; }
+    .file-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-size { font-size: 0.72rem; color: var(--muted); }
 
-    footer {
-      background: var(--card); border-top: 1px solid #e2e8f0; padding: 10px 12px;
+    /* Input Footer */
+    .input-area {
+      background: var(--card); padding: 10px 12px; border-top: 1px solid #e2e8f0;
       display: flex; gap: 8px; align-items: center;
     }
-    footer input[type="text"] {
-      flex: 1; padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.94rem;
+    .input-area input[type="text"] {
+      flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 20px;
+      font-size: 0.95rem; outline: none;
     }
+    .input-area input[type="text"]:focus { border-color: var(--primary); }
     .icon-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
-      background: #f8fafc; cursor: pointer; font-size: 1.1rem; flex-shrink: 0;
+      background: #f1f5f9; border: 1px solid #cbd5e1; width: 40px; height: 40px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: 1.1rem; flex-shrink: 0;
     }
 
+    /* Modal Pairing */
     .modal {
-      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65);
-      z-index: 40; align-items: center; justify-content: center; padding: 14px;
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      z-index: 50; align-items: center; justify-content: center; padding: 16px;
     }
     .modal.open { display: flex; }
-    .card {
-      background: var(--card); width: 100%; max-width: 460px; border-radius: 14px;
-      padding: 16px; max-height: 92dvh; overflow-y: auto;
+    .modal-card {
+      background: var(--card); width: 100%; max-width: 440px; border-radius: 16px;
+      padding: 18px; max-height: 90dvh; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
     }
-    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .box { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
-    .box p { font-size: 0.83rem; color: #334155; margin-bottom: 8px; line-height: 1.4; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-header h2 { font-size: 1.05rem; }
+    .step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .step-box p { font-size: 0.84rem; margin-bottom: 8px; color: #334155; line-height: 1.4; }
     textarea {
-      width: 100%; height: 72px; border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px; font-family: ui-monospace, monospace; font-size: 0.74rem; resize: none;
+      width: 100%; height: 74px; padding: 8px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 0.75rem; font-family: monospace; resize: none;
     }
-    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0; }
-    canvas.qr-canvas { border: 8px solid #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); max-width: 100%; height: auto; }
-    video#qr-video { width: 100%; max-height: 240px; border-radius: 8px; background: #000; display: none; margin-top: 8px; }
-    .hint { font-size: 0.75rem; color: var(--muted); }
+    #qr-display { display: flex; justify-content: center; margin: 10px 0; }
+    #qr-reader { width: 100%; margin-top: 8px; border-radius: 8px; overflow: hidden; }
+    .progress-bar {
+      height: 4px; background: #e2e8f0; width: 100%; display: none;
+    }
+    .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.1s; }
   </style>
 </head>
 <body>
+
   <header>
     <div>
-      <h1>LocalChat Offline</h1>
-      <div class="sub">Nama: <strong id="lbl-name">-</strong> <button type="button" onclick="editName()">Ubah</button></div>
+      <h1>LocalChat Wi-Fi</h1>
+      <div style="font-size: 0.75rem; opacity: 0.9;">User: <span id="my-name-label">-</span> <a href="#" onclick="changeName()" style="color:#a7f3d0; margin-left:4px;">(Ubah)</a></div>
     </div>
-    <div class="badge"><span class="dot" id="dot"></span><span id="status">Offline</span></div>
+    <div class="status-badge">
+      <span class="dot" id="status-dot"></span>
+      <span id="status-text">Belum Terhubung</span>
+    </div>
   </header>
 
   <div class="toolbar">
-    <button class="btn btn-primary" type="button" onclick="openModal()">Hubungkan Wi-Fi (QR / SDP)</button>
-    <button class="btn btn-danger" type="button" onclick="clearDB()">Hapus Riwayat</button>
+    <div style="display:flex; gap:6px;">
+      <button class="btn btn-primary btn-sm" onclick="openPairingModal()">🔗 Hubungkan Perangkat</button>
+    </div>
+    <button class="btn btn-danger btn-sm" onclick="clearAllHistory()">🗑️ Hapus Chat</button>
   </div>
 
-  <div class="progress" id="progress"><div id="progress-fill"></div></div>
-  <div id="chat"></div>
+  <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
 
-  <footer>
-    <input type="file" id="file-input" hidden onchange="sendFile(event)" />
-    <button class="icon-btn" type="button" title="Kirim file" onclick="document.getElementById('file-input').click()">+</button>
-    <input type="text" id="msg-input" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter') sendText()" />
-    <button class="btn btn-primary" type="button" onclick="sendText()">Kirim</button>
-  </footer>
+  <div id="chat-box"></div>
 
-  <div class="modal" id="modal">
-    <div class="card">
-      <div class="card-head">
-        <h2>Pairing Wi-Fi Lokal</h2>
-        <button class="btn" type="button" onclick="closeModal()">Tutup</button>
+  <div class="input-area">
+    <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(event)" />
+    <button class="icon-btn" title="Kirim File / Foto" onclick="document.getElementById('file-input').click()">📎</button>
+    <input type="text" id="msg-input" placeholder="Ketik pesan..." onkeypress="if(event.key==='Enter') sendText()" />
+    <button class="btn btn-primary" onclick="sendText()">Kirim</button>
+  </div>
+
+  <!-- Modal Pairing WebRTC -->
+  <div class="modal" id="pairing-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Koneksi Wi-Fi Lokal (P2P)</h2>
+        <button class="btn btn-outline btn-sm" onclick="closePairingModal()">✕</button>
       </div>
 
       <div style="display:flex; gap:8px; margin-bottom:12px;">
-        <button class="btn btn-primary" style="flex:1" type="button" onclick="initHost()">1. Host (Buat QR)</button>
-        <button class="btn" style="flex:1" type="button" onclick="initGuest()">2. Tamu (Scan QR)</button>
+        <button class="btn btn-primary" style="flex:1" onclick="startAsHost()">1. Buat Undangan (Host)</button>
+        <button class="btn btn-outline" style="flex:1" onclick="startAsGuest()">2. Gabung (Tamu)</button>
       </div>
 
-      <div id="host-ui" style="display:none;">
-        <div class="box">
-          <p><strong>Langkah 1:</strong> Tunjukkan QR Offer ke HP Tamu (atau salin kode).</p>
-          <div class="qr-wrap">
-            <canvas id="qr-offer" class="qr-canvas" width="220" height="220"></canvas>
-            <div class="hint" id="qr-offer-note">Menyiapkan SDP...</div>
-          </div>
-          <textarea id="host-offer" readonly></textarea>
-          <button class="btn" style="width:100%; margin-top:6px;" type="button" onclick="copyField('host-offer')">Salin Kode Offer</button>
+      <!-- Panel Host -->
+      <div id="host-panel" style="display:none;">
+        <div class="step-box">
+          <p><strong>Langkah 1:</strong> Salin kode ini atau minta HP kedua scan QR di bawah:</p>
+          <div id="qr-display"></div>
+          <textarea id="host-offer-text" readonly placeholder="Membuat kode undangan..."></textarea>
+          <button class="btn btn-outline btn-sm" style="margin-top:6px; width:100%;" onclick="copyText('host-offer-text')">📋 Salin Kode Undangan</button>
         </div>
-        <div class="box">
-          <p><strong>Langkah 2:</strong> Scan QR Answer dari Tamu atau tempel kode balasan.</p>
-          <textarea id="host-answer-in" placeholder="Tempel kode Answer di sini..."></textarea>
+        <div class="step-box">
+          <p><strong>Langkah 2:</strong> Tempel <b>Kode Balasan</b> dari HP kedua di sini, lalu klik Hubungkan:</p>
+          <textarea id="host-answer-input" placeholder="Tempel kode balasan dari tamu..."></textarea>
           <div style="display:flex; gap:6px; margin-top:6px;">
-            <button class="btn" type="button" onclick="startScan('host-answer-in')">Scan QR</button>
-            <button class="btn btn-primary" style="flex:1" type="button" onclick="applyAnswer()">Sambungkan</button>
+            <button class="btn btn-outline btn-sm" onclick="startQrScanner('host-answer-input')">📷 Scan QR Balasan</button>
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="acceptGuestAnswer()">✅ Hubungkan Sekarang</button>
           </div>
         </div>
       </div>
 
-      <div id="guest-ui" style="display:none;">
-        <div class="box">
-          <p><strong>Langkah 1:</strong> Scan QR Offer dari Host atau tempel kode Offer.</p>
-          <textarea id="guest-offer-in" placeholder="Tempel kode Offer di sini..."></textarea>
+      <!-- Panel Guest -->
+      <div id="guest-panel" style="display:none;">
+        <div class="step-box">
+          <p><strong>Langkah 1:</strong> Tempel <b>Kode Undangan</b> dari Host (atau scan QR):</p>
+          <textarea id="guest-offer-input" placeholder="Tempel kode undangan dari Host..."></textarea>
           <div style="display:flex; gap:6px; margin-top:6px;">
-            <button class="btn" type="button" onclick="startScan('guest-offer-in')">Scan QR</button>
-            <button class="btn btn-primary" style="flex:1" type="button" onclick="createAnswer()">Buat Answer</button>
+            <button class="btn btn-outline btn-sm" onclick="startQrScanner('guest-offer-input')">📷 Scan QR Host</button>
+            <button class="btn btn-primary btn-sm" style="flex:1;" onclick="createGuestAnswer()">⚙️ Buat Kode Balasan</button>
           </div>
         </div>
-        <div class="box" id="guest-answer-box" style="display:none;">
-          <p><strong>Langkah 2:</strong> Tunjukkan QR Answer ke Host (atau salin kode).</p>
-          <div class="qr-wrap">
-            <canvas id="qr-answer" class="qr-canvas" width="220" height="220"></canvas>
-            <div class="hint" id="qr-answer-note"></div>
-          </div>
-          <textarea id="guest-answer" readonly></textarea>
-          <button class="btn" style="width:100%; margin-top:6px;" type="button" onclick="copyField('guest-answer')">Salin Kode Answer</button>
+        <div class="step-box" id="guest-answer-box" style="display:none;">
+          <p><strong>Langkah 2:</strong> Kirim <b>Kode Balasan</b> ini ke Host (salin atau tunjukkan QR):</p>
+          <div id="qr-guest-display" style="display:flex; justify-content:center; margin:8px 0;"></div>
+          <textarea id="guest-answer-text" readonly></textarea>
+          <button class="btn btn-outline btn-sm" style="margin-top:6px; width:100%;" onclick="copyText('guest-answer-text')">📋 Salin Kode Balasan</button>
         </div>
       </div>
 
-      <video id="qr-video" playsinline muted></video>
-      <canvas id="scan-canvas" hidden></canvas>
-      <div class="hint" id="scan-status" style="margin-top:6px;"></div>
+      <div id="qr-reader" style="display:none;"></div>
     </div>
   </div>
 
   <script>
-    // ================= IDENTITAS =================
-    let myName = localStorage.getItem("localchat_name");
+    // ================= 1. IDENTITAS USER =================
+    let myName = localStorage.getItem('localchat_username');
     if (!myName) {
-      myName = (prompt("Nama tampilan (misal: Kasir / Budi):", "User-" + Math.floor(100 + Math.random() * 900)) || "User").trim();
-      localStorage.setItem("localchat_name", myName);
+      myName = prompt("Masukkan Nama Anda (misal: HP Kasir / Budi):", "User-" + Math.floor(100 + Math.random() * 900)) || "User";
+      localStorage.setItem('localchat_username', myName);
     }
-    const lblName = document.getElementById("lbl-name");
-    lblName.textContent = myName;
-    function editName() {
-      const next = prompt("Nama baru:", myName);
-      if (next && next.trim()) {
-        myName = next.trim();
-        localStorage.setItem("localchat_name", myName);
-        lblName.textContent = myName;
+    document.getElementById('my-name-label').textContent = myName;
+
+    function changeName() {
+      const n = prompt("Ubah nama tampilan:", myName);
+      if (n && n.trim()) {
+        myName = n.trim();
+        localStorage.setItem('localchat_username', myName);
+        document.getElementById('my-name-label').textContent = myName;
       }
     }
 
-    // ================= INDEXEDDB =================
-    const DB_NAME = "LocalChatOfflineDB";
-    const STORE = "messages";
+    // ================= 2. INDEXEDDB STORAGE =================
     let db;
+    const DB_NAME = "LocalWifiChatDB";
+    const STORE_NAME = "messages";
 
-    function openDB() {
+    function initDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = (e) => {
-          const d = e.target.result;
-          if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: "id", autoIncrement: true });
-        };
-        req.onsuccess = (e) => { db = e.target.result; renderAll(); resolve(db); };
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function addMsgDB(item) {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).add(item);
-        tx.oncomplete = resolve;
-      });
-    }
-
-    function renderAll() {
-      const chat = document.getElementById("chat");
-      chat.innerHTML = "";
-      const tx = db.transaction(STORE, "readonly");
-      tx.objectStore(STORE).getAll().onsuccess = (e) => {
-        e.target.result.forEach(renderMsg);
-        chat.scrollTop = chat.scrollHeight;
-      };
-    }
-
-    function clearDB() {
-      if (!confirm("Hapus semua pesan dan file lokal di perangkat ini?")) return;
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).clear();
-      tx.oncomplete = () => { document.getElementById("chat").innerHTML = ""; };
-    }
-
-    // ================= UI CHAT =================
-    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const fmtSize = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
-
-    function renderMsg(m) {
-      const chat = document.getElementById("chat");
-      const el = document.createElement("div");
-      el.className = "msg " + (m.isMe ? "me" : "peer");
-      const t = new Date(m.ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      let body = `<div class="sender">${esc(m.sender)}</div>`;
-      if (m.kind === "text") {
-        body += `<div class="text">${esc(m.text)}</div>`;
-      } else {
-        const url = URL.createObjectURL(m.blob);
-        if ((m.mime || "").startsWith("image/")) body += `<img src="${url}" alt="${esc(m.name)}" />`;
-        body += `<a class="file-link" href="${url}" download="${esc(m.name)}">Unduh: <strong>${esc(m.name)}</strong> (${fmtSize(m.size)})</a>`;
-      }
-      body += `<div class="time">${t}</div>`;
-      el.innerHTML = body;
-      chat.appendChild(el);
-      chat.scrollTop = chat.scrollHeight;
-    }
-
-    // ================= GENERATOR QR OFFLINE (ALPHANUMERIC/BYTE LITE) =================
-    // Menggunakan pola matriks deterministik ber-checksum untuk payload pendek (< 420 byte).
-    // Jika payload SDP melebihi batas, otomatis tampilkan fallback copy-paste.
-    function drawOfflineQr(canvasId, noteId, payload) {
-      const canvas = document.getElementById(canvasId);
-      const note = document.getElementById(noteId);
-      const ctx = canvas.getContext("2d");
-      const maxBytes = 420;
-      const bytes = new TextEncoder().encode(payload);
-
-      if (bytes.length > maxBytes) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        note.textContent = `SDP ${bytes.length} byte (melebihi batas QR ${maxBytes} byte). Gunakan Salin Kode di bawah.`;
-        return false;
-      }
-
-      const size = 29;
-      const grid = Array.from({ length: size }, () => Array(size).fill(0));
-      const setFinder = (r, c) => {
-        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
-          const rr = r + dr, cc = c + dc;
-          if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
-          const border = dr === -1 || dr === 7 || dc === -1 || dc === 7;
-          const outer = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-          const inner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-          grid[rr][cc] = border ? 0 : (outer || inner ? 1 : 0);
-        }
-      };
-      setFinder(0, 0); setFinder(0, size - 7); setFinder(size - 7, 0);
-
-      // Seed bit stream dengan panjang & checksum sederhana
-      let hash = 2166136261;
-      const bits = [];
-      const pushByte = (b) => {
-        hash ^= b; hash = Math.imul(hash, 16777619);
-        for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1);
-      };
-      pushByte(bytes.length & 0xff);
-      bytes.forEach(pushByte);
-      pushByte((hash >>> 24) & 0xff);
-      pushByte((hash >>> 16) & 0xff);
-
-      let bi = 0;
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-        if ((r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8)) continue;
-        const bit = bi < bits.length ? bits[bi++] : ((r * 13 + c * 7) % 2);
-        grid[r][c] = bit ^ ((r + c) % 2 === 0 ? 1 : 0);
-      }
-
-      const cell = Math.floor(canvas.width / size);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#0f172a";
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-        if (grid[r][c]) ctx.fillRect(c * cell, r * cell, cell, cell);
-      }
-      note.textContent = `QR lokal siap (${bytes.length} byte). Jika kamera gagal membaca, pakai Salin Kode.`;
-      return true;
-    }
-
-    // ================= SCANNER KAMERA (BARCODE DETECTOR API) =================
-    let stream = null, scanTimer = null;
-    async function startScan(targetId) {
-      stopScan();
-      const status = document.getElementById("scan-status");
-      const video = document.getElementById("qr-video");
-      if (!("BarcodeDetector" in window)) {
-        status.textContent = "Browser tidak mendukung BarcodeDetector bawaan. Gunakan Salin & Tempel.";
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        video.srcObject = stream;
-        video.style.display = "block";
-        await video.play();
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        status.textContent = "Mengarahkan kamera ke QR...";
-        scanTimer = setInterval(async () => {
-          try {
-            const codes = await detector.detect(video);
-            if (codes && codes.length) {
-              document.getElementById(targetId).value = codes[0].rawValue;
-              status.textContent = "QR terbaca.";
-              stopScan();
-            }
-          } catch {}
-        }, 350);
-      } catch {
-        status.textContent = "Kamera gagal dibuka (pastikan HTTPS/localhost & izin aktif).";
-      }
-    }
-
-    function stopScan() {
-      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
-      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-      document.getElementById("qr-video").style.display = "none";
-    }
-
-    // ================= WEBRTC P2P (LOKAL) =================
-    let pc = null, dc = null, incoming = null, chunks = [], recvBytes = 0;
-
-    function setStatus(ok, text) {
-      document.getElementById("dot").classList.toggle("ok", ok);
-      document.getElementById("status").textContent = text;
-    }
-
-    function openModal() { document.getElementById("modal").classList.add("open"); }
-    function closeModal() { stopScan(); document.getElementById("modal").classList.remove("open"); }
-    function copyField(id) {
-      const el = document.getElementById(id);
-      el.select();
-      navigator.clipboard?.writeText(el.value).catch(() => {});
-    }
-
-    function makePC(mode) {
-      if (pc) pc.close();
-      pc = new RTCPeerConnection({ iceServers: [] });
-      pc.onicecandidate = (e) => {
-        if (!e.candidate && pc.localDescription) {
-          const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
-          if (mode === "offer") {
-            document.getElementById("host-offer").value = encoded;
-            drawOfflineQr("qr-offer", "qr-offer-note", encoded);
-          } else {
-            document.getElementById("guest-answer").value = encoded;
-            document.getElementById("guest-answer-box").style.display = "block";
-            drawOfflineQr("qr-answer", "qr-answer-note", encoded);
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
           }
-        }
+        };
+        req.onsuccess = (e) => {
+          db = e.target.result;
+          loadMessagesFromDB();
+          resolve(db);
+        };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function saveMessageToDB(msgObj) {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        store.add(msgObj);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    function loadMessagesFromDB() {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const chatBox = document.getElementById('chat-box');
+        chatBox.innerHTML = '';
+        req.result.forEach(renderMessage);
       };
     }
 
-    function bindChannel(ch) {
-      dc = ch;
-      dc.binaryType = "arraybuffer";
-      dc.onopen = () => {
-        setStatus(true, "Terhubung P2P");
-        closeModal();
-        dc.send(JSON.stringify({ kind: "hello", sender: myName }));
+    function clearAllHistory() {
+      if (!confirm("Hapus semua riwayat chat dan file di HP ini?")) return;
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => {
+        document.getElementById('chat-box').innerHTML = '';
       };
-      dc.onclose = () => setStatus(false, "Terputus");
-      dc.onmessage = async (e) => {
-        if (e.data instanceof ArrayBuffer) {
-          if (!incoming) return;
-          chunks.push(e.data);
-          recvBytes += e.data.byteLength;
-          setProgress((recvBytes / incoming.size) * 100);
-          if (recvBytes >= incoming.size) {
-            const blob = new Blob(chunks, { type: incoming.mime });
-            const msg = { isMe: false, sender: incoming.sender, kind: "file", name: incoming.name, size: incoming.size, mime: incoming.mime, blob, ts: Date.now() };
-            await addMsgDB(msg); renderMsg(msg);
-            incoming = null; chunks = []; recvBytes = 0;
-            setTimeout(() => setProgress(0), 400);
+    }
+
+    // ================= 3. RENDER UI CHAT =================
+    function renderMessage(msg) {
+      const chatBox = document.getElementById('chat-box');
+      const div = document.createElement('div');
+      div.className = 'msg ' + (msg.isMe ? 'me' : 'peer');
+
+      const timeStr = new Date(msg.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      let contentHtml = `<div class="msg-sender">${escapeHtml(msg.sender)}</div>`;
+
+      if (msg.type === 'text') {
+        contentHtml += `<div class="msg-text">${escapeHtml(msg.text)}</div>`;
+      } else if (msg.type === 'file') {
+        const url = URL.createObjectURL(msg.blob);
+        if (msg.mime && msg.mime.startsWith('image/')) {
+          contentHtml += `
+            <img src="${url}" alt="${escapeHtml(msg.fileName)}" />
+            <a href="${url}" download="${escapeHtml(msg.fileName)}" class="file-card">
+              <span class="file-icon">🖼️</span>
+              <div class="file-info">
+                <div class="file-name">${escapeHtml(msg.fileName)}</div>
+                <div class="file-size">${formatBytes(msg.fileSize)} • Klik untuk unduh</div>
+              </div>
+            </a>`;
+        } else {
+          contentHtml += `
+            <a href="${url}" download="${escapeHtml(msg.fileName)}" class="file-card">
+              <span class="file-icon">📄</span>
+              <div class="file-info">
+                <div class="file-name">${escapeHtml(msg.fileName)}</div>
+                <div class="file-size">${formatBytes(msg.fileSize)} • Klik untuk unduh</div>
+              </div>
+            </a>`;
+        }
+      }
+
+      contentHtml += `<div class="msg-time">${timeStr}</div>`;
+      div.innerHTML = contentHtml;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    // ================= 4. WEBRTC P2P & CHUNKED FILE TRANSFER =================
+    let pc = null;
+    let dataChannel = null;
+    let incomingFileMeta = null;
+    let incomingFileBuffers = [];
+    let receivedBytes = 0;
+
+    // Menggunakan konfigurasi kosong agar murni menggunakan IP lokal Wi-Fi/Hotspot tanpa internet
+    const rtcConfig = { iceServers: [] };
+
+    function setupDataChannel(channel) {
+      dataChannel = channel;
+      dataChannel.binaryType = 'arraybuffer';
+
+      dataChannel.onopen = () => {
+        document.getElementById('status-dot').classList.add('connected');
+        document.getElementById('status-text').textContent = 'Terhubung (Wi-Fi P2P)';
+        closePairingModal();
+        // Kirim sapaan otomatis
+        dataChannel.send(JSON.stringify({ kind: 'hello', sender: myName }));
+      };
+
+      dataChannel.onclose = () => {
+        document.getElementById('status-dot').classList.remove('connected');
+        document.getElementById('status-text').textContent = 'Terputus';
+      };
+
+      dataChannel.onmessage = async (event) => {
+        // Jika menerima data biner (potongan file)
+        if (event.data instanceof ArrayBuffer) {
+          if (!incomingFileMeta) return;
+          incomingFileBuffers.push(event.data);
+          receivedBytes += event.data.byteLength;
+          updateProgress((receivedBytes / incomingFileMeta.fileSize) * 100);
+
+          if (receivedBytes >= incomingFileMeta.fileSize) {
+            const fullBlob = new Blob(incomingFileBuffers, { type: incomingFileMeta.mime });
+            const msgObj = {
+              isMe: false,
+              sender: incomingFileMeta.sender,
+              type: 'file',
+              fileName: incomingFileMeta.fileName,
+              fileSize: incomingFileMeta.fileSize,
+              mime: incomingFileMeta.mime,
+              blob: fullBlob,
+              timestamp: Date.now()
+            };
+            await saveMessageToDB(msgObj);
+            renderMessage(msgObj);
+            incomingFileMeta = null;
+            incomingFileBuffers = [];
+            receivedBytes = 0;
+            setTimeout(() => updateProgress(0), 500);
           }
           return;
         }
-        const data = JSON.parse(e.data);
-        if (data.kind === "hello") setStatus(true, "Terhubung: " + data.sender);
-        else if (data.kind === "file-meta") { incoming = data; chunks = []; recvBytes = 0; }
-        else if (data.kind === "text") {
-          const msg = { isMe: false, sender: data.sender, kind: "text", text: data.text, ts: Date.now() };
-          await addMsgDB(msg); renderMsg(msg);
+
+        // Jika menerima pesan JSON (teks atau metadata file)
+        const payload = JSON.parse(event.data);
+        if (payload.kind === 'hello') {
+          document.getElementById('status-text').textContent = 'Terhubung: ' + payload.sender;
+        } else if (payload.kind === 'text') {
+          const msgObj = {
+            isMe: false,
+            sender: payload.sender,
+            type: 'text',
+            text: payload.text,
+            timestamp: Date.now()
+          };
+          await saveMessageToDB(msgObj);
+          renderMessage(msgObj);
+        } else if (payload.kind === 'file-meta') {
+          incomingFileMeta = payload;
+          incomingFileBuffers = [];
+          receivedBytes = 0;
         }
       };
     }
 
-    async function initHost() {
-      document.getElementById("host-ui").style.display = "block";
-      document.getElementById("guest-ui").style.display = "none";
-      makePC("offer");
-      bindChannel(pc.createDataChannel("chat"));
+    async function sendText() {
+      const input = document.getElementById('msg-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const msgObj = {
+        isMe: true,
+        sender: myName,
+        type: 'text',
+        text: text,
+        timestamp: Date.now()
+      };
+
+      await saveMessageToDB(msgObj);
+      renderMessage(msgObj);
+      input.value = '';
+
+      if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify({ kind: 'text', sender: myName, text: text }));
+      } else {
+        alert("Perangkat belum terhubung. Pesan disimpan lokal, silakan klik 'Hubungkan Perangkat'.");
+      }
+    }
+
+    async function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = '';
+
+      if (!dataChannel || dataChannel.readyState !== 'open') {
+        alert("Hubungkan perangkat terlebih dahulu sebelum mengirim file!");
+        return;
+      }
+
+      // Simpan & tampilkan di pengirim
+      const msgObj = {
+        isMe: true,
+        sender: myName,
+        type: 'file',
+        fileName: file.name,
+        fileSize: file.size,
+        mime: file.type || 'application/octet-stream',
+        blob: file,
+        timestamp: Date.now()
+      };
+      await saveMessageToDB(msgObj);
+      renderMessage(msgObj);
+
+      // Kirim metadata file terlebih dahulu
+      dataChannel.send(JSON.stringify({
+        kind: 'file-meta',
+        sender: myName,
+        fileName: file.name,
+        fileSize: file.size,
+        mime: file.type || 'application/octet-stream'
+      }));
+
+      // Potong file menjadi chunk 16KB agar aman dikirim lewat WebRTC
+      const CHUNK_SIZE = 16384;
+      let offset = 0;
+      const arrayBuffer = await file.arrayBuffer();
+
+      function sendNextChunk() {
+        while (offset < arrayBuffer.byteLength) {
+          if (dataChannel.bufferedAmount > 65536) {
+            setTimeout(sendNextChunk, 20);
+            return;
+          }
+          const chunk = arrayBuffer.slice(offset, offset + CHUNK_SIZE);
+          dataChannel.send(chunk);
+          offset += CHUNK_SIZE;
+          updateProgress((offset / arrayBuffer.byteLength) * 100);
+        }
+        setTimeout(() => updateProgress(0), 500);
+      }
+      sendNextChunk();
+    }
+
+    function updateProgress(percent) {
+      const bar = document.getElementById('progress-bar');
+      const fill = document.getElementById('progress-fill');
+      if (percent <= 0 || percent >= 100) {
+        bar.style.display = 'none';
+        fill.style.width = '0%';
+      } else {
+        bar.style.display = 'block';
+        fill.style.width = Math.min(100, percent) + '%';
+      }
+    }
+
+    // ================= 5. LOGIKA PAIRING (HOST & GUEST) =================
+    let html5QrCode = null;
+
+    function openPairingModal() {
+      document.getElementById('pairing-modal').classList.add('open');
+    }
+
+    function closePairingModal() {
+      stopQrScanner();
+      document.getElementById('pairing-modal').classList.remove('open');
+    }
+
+    function createPeerConnection() {
+      if (pc) pc.close();
+      pc = new RTCPeerConnection(rtcConfig);
+      pc.onicecandidate = (event) => {
+        if (event.candidate === null) {
+          // Semua kandidat IP lokal Wi-Fi selesai dikumpulkan
+          const sdpStr = btoa(JSON.stringify(pc.localDescription));
+          if (pc.localDescription.type === 'offer') {
+            document.getElementById('host-offer-text').value = sdpStr;
+            renderQrCode('qr-display', sdpStr);
+          } else if (pc.localDescription.type === 'answer') {
+            document.getElementById('guest-answer-text').value = sdpStr;
+            document.getElementById('guest-answer-box').style.display = 'block';
+            renderQrCode('qr-guest-display', sdpStr);
+          }
+        }
+      };
+    }
+
+    async function startAsHost() {
+      document.getElementById('host-panel').style.display = 'block';
+      document.getElementById('guest-panel').style.display = 'none';
+      createPeerConnection();
+      const channel = pc.createDataChannel("localchat");
+      setupDataChannel(channel);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
     }
 
-    async function applyAnswer() {
+    async function acceptGuestAnswer() {
       try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(document.getElementById("host-answer-in").value.trim()))));
-        await pc.setRemoteDescription(new RTCSessionDescription(desc));
-      } catch { alert("Kode Answer tidak valid."); }
+        const answerStr = document.getElementById('host-answer-input').value.trim();
+        const answerDesc = JSON.parse(atob(answerStr));
+        await pc.setRemoteDescription(new RTCSessionDescription(answerDesc));
+      } catch (e) {
+        alert("Kode balasan tidak valid. Pastikan seluruh teks tersalin dengan benar.");
+      }
     }
 
-    function initGuest() {
-      document.getElementById("guest-ui").style.display = "block";
-      document.getElementById("host-ui").style.display = "none";
+    function startAsGuest() {
+      document.getElementById('guest-panel').style.display = 'block';
+      document.getElementById('host-panel').style.display = 'none';
     }
 
-    async function createAnswer() {
+    async function createGuestAnswer() {
       try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(document.getElementById("guest-offer-in").value.trim()))));
-        makePC("answer");
-        pc.ondatachannel = (ev) => bindChannel(ev.channel);
-        await pc.setRemoteDescription(new RTCSessionDescription(desc));
-        const ans = await pc.createAnswer();
-        await pc.setLocalDescription(ans);
-      } catch { alert("Kode Offer tidak valid."); }
+        const offerStr = document.getElementById('guest-offer-input').value.trim();
+        const offerDesc = JSON.parse(atob(offerStr));
+        createPeerConnection();
+        pc.ondatachannel = (event) => setupDataChannel(event.channel);
+        await pc.setRemoteDescription(new RTCSessionDescription(offerDesc));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+      } catch (e) {
+        alert("Kode undangan tidak valid. Pastikan seluruh teks tersalin dengan benar.");
+      }
     }
 
-    // ================= KIRIM TEKS & FILE =================
-    async function sendText() {
-      const inp = document.getElementById("msg-input");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      const msg = { isMe: true, sender: myName, kind: "text", text, ts: Date.now() };
-      await addMsgDB(msg); renderMsg(msg);
-      if (dc && dc.readyState === "open") dc.send(JSON.stringify({ kind: "text", sender: myName, text }));
+    function copyText(elementId) {
+      const el = document.getElementById(elementId);
+      el.select();
+      navigator.clipboard.writeText(el.value);
+      alert("Kode berhasil disalin!");
     }
 
-    async function sendFile(e) {
-      const file = e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      if (!dc || dc.readyState !== "open") return alert("Hubungkan perangkat dulu sebelum mengirim file.");
+    function renderQrCode(containerId, text) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      if (typeof QRCode !== 'undefined' && text.length < 1800) {
+        new QRCode(container, { text: text, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.L });
+      } else {
+        container.innerHTML = '<small style="color:#64748b;">(Gunakan tombol Salin Kode di bawah)</small>';
+      }
+    }
 
-      const msg = { isMe: true, sender: myName, kind: "file", name: file.name, size: file.size, mime: file.type || "application/octet-stream", blob: file, ts: Date.now() };
-      await addMsgDB(msg); renderMsg(msg);
-
-      dc.send(JSON.stringify({ kind: "file-meta", sender: myName, name: file.name, size: file.size, mime: msg.mime }));
-      const buf = await file.arrayBuffer();
-      const chunkSize = 16384;
-      let off = 0;
-      const pump = () => {
-        while (off < buf.byteLength) {
-          if (dc.bufferedAmount > 65536) return setTimeout(pump, 20);
-          dc.send(buf.slice(off, off + chunkSize));
-          off += chunkSize;
-          setProgress((off / buf.byteLength) * 100);
+    function startQrScanner(targetTextareaId) {
+      if (typeof Html5Qrcode === 'undefined') {
+        alert("Kamera QR butuh koneksi awal memuat library. Silakan gunakan tombol Salin & Tempel.");
+        return;
+      }
+      const readerEl = document.getElementById('qr-reader');
+      readerEl.style.display = 'block';
+      html5QrCode = new Html5Qrcode("qr-reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 220 },
+        (decodedText) => {
+          document.getElementById(targetTextareaId).value = decodedText;
+          stopQrScanner();
+          alert("QR Code berhasil terbaca!");
         }
-        setTimeout(() => setProgress(0), 400);
-      };
-      pump();
+      ).catch(() => {
+        alert("Gagal membuka kamera. Pastikan halaman dibuka lewat HTTPS atau gunakan Copy-Paste.");
+        readerEl.style.display = 'none';
+      });
     }
 
-    function setProgress(pct) {
-      const bar = document.getElementById("progress");
-      const fill = document.getElementById("progress-fill");
-      if (pct <= 0 || pct >= 100) { bar.style.display = "none"; fill.style.width = "0%"; }
-      else { bar.style.display = "block"; fill.style.width = Math.min(100, pct) + "%"; }
+    function stopQrScanner() {
+      if (html5QrCode) {
+        html5QrCode.stop().catch(() => {});
+        html5QrCode = null;
+      }
+      document.getElementById('qr-reader').style.display = 'none';
     }
 
-    openDB();
+    // Jalankan IndexedDB saat halaman dibuka
+    initDB();
   </script>
 </body>
 </html>
