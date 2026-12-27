@@ -3,113 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LocalChat Wi-Fi P2P — IndexedDB</title>
+  <title>LocalChat Room Pendek — IndexedDB</title>
   <style>
-    :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #cbd5e1;
-      --me: #dcfce7;
-      --peer: #ffffff;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    :root { --primary: #0f766e; --bg: #f1f5f9; --card: #fff; --text: #0f172a; --muted: #64748b; --border: #cbd5e1; --me: #dcfce7; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
-
-    header {
-      background: var(--primary); color: #fff; padding: 12px 16px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    header h1 { font-size: 1rem; font-weight: 700; }
-    .sub { font-size: 0.76rem; opacity: 0.92; margin-top: 2px; }
-    .sub button { background: none; border: none; color: #a7f3d0; text-decoration: underline; cursor: pointer; font-size: inherit; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem;
-      background: rgba(255,255,255,0.18); padding: 5px 10px; border-radius: 999px; white-space: nowrap;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f87171; }
-    .dot.ok { background: #4ade80; }
-
-    .toolbar {
-      background: var(--card); border-bottom: 1px solid #e2e8f0; padding: 8px 12px;
-      display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    }
-    .btn {
-      border: 1px solid var(--border); background: #f8fafc; color: var(--text);
-      padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
-    }
+    header { background: var(--primary); color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .toolbar { background: var(--card); border-bottom: 1px solid #e2e8f0; padding: 8px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn { border: 1px solid var(--border); background: #f8fafc; color: var(--text); padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
     .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-dark); }
     .btn-danger { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
-
     .progress { height: 4px; background: #e2e8f0; display: none; }
-    .progress > div { height: 100%; width: 0%; background: var(--primary); transition: width 0.12s; }
-
+    .progress > div { height: 100%; width: 0%; background: var(--primary); }
     #chat { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .msg {
-      max-width: 82%; padding: 10px 12px; border-radius: 12px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-break: break-word;
-    }
-    .msg.me { align-self: flex-end; background: var(--me); border-bottom-right-radius: 3px; }
-    .msg.peer { align-self: flex-start; background: var(--peer); border-bottom-left-radius: 3px; }
-    .sender { font-size: 0.72rem; font-weight: 700; color: var(--primary-dark); margin-bottom: 3px; }
-    .text { font-size: 0.92rem; line-height: 1.42; white-space: pre-wrap; }
+    .msg { max-width: 82%; padding: 10px 12px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.06); word-break: break-word; }
+    .msg.me { align-self: flex-end; background: var(--me); }
+    .sender { font-size: 0.72rem; font-weight: 700; color: var(--primary); margin-bottom: 3px; }
     .time { font-size: 0.68rem; color: var(--muted); text-align: right; margin-top: 4px; }
     .msg img { max-width: 100%; border-radius: 8px; margin-top: 6px; display: block; }
-    .file-link {
-      display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 10px;
-      border-radius: 8px; background: rgba(15,23,42,0.05); color: inherit; text-decoration: none; font-size: 0.82rem;
-    }
-
-    footer {
-      background: var(--card); border-top: 1px solid #e2e8f0; padding: 10px 12px;
-      display: flex; gap: 8px; align-items: center;
-    }
-    footer input[type="text"] {
-      flex: 1; padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 0.94rem;
-    }
-    .icon-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border);
-      background: #f8fafc; cursor: pointer; font-size: 1.1rem; flex-shrink: 0;
-    }
-
-    .modal {
-      display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65);
-      z-index: 40; align-items: center; justify-content: center; padding: 14px;
-    }
+    .file-link { display: block; margin-top: 6px; padding: 8px; border-radius: 8px; background: rgba(15,23,42,0.05); color: inherit; text-decoration: none; font-size: 0.82rem; }
+    footer { background: var(--card); border-top: 1px solid #e2e8f0; padding: 10px 12px; display: flex; gap: 8px; }
+    footer input[type="text"] { flex: 1; padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); align-items: center; justify-content: center; padding: 14px; }
     .modal.open { display: flex; }
-    .card {
-      background: var(--card); width: 100%; max-width: 460px; border-radius: 14px;
-      padding: 16px; max-height: 92dvh; overflow-y: auto;
-    }
-    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .box { border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
-    .box p { font-size: 0.83rem; color: #334155; margin-bottom: 8px; line-height: 1.4; }
-    textarea {
-      width: 100%; height: 72px; border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px; font-family: ui-monospace, monospace; font-size: 0.74rem; resize: none;
-    }
-    .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 0; }
-    canvas.qr-canvas { border: 8px solid #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.12); max-width: 100%; height: auto; }
-    video#qr-video { width: 100%; max-height: 240px; border-radius: 8px; background: #000; display: none; margin-top: 8px; }
-    .hint { font-size: 0.75rem; color: var(--muted); }
+    .card { background: var(--card); width: 100%; max-width: 400px; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .card input { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; text-transform: uppercase; letter-spacing: 2px; text-align: center; }
+    .code-box { font-size: 1.5rem; font-weight: 800; letter-spacing: 4px; text-align: center; padding: 10px; background: #f1f5f9; border-radius: 8px; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>LocalChat Wi-Fi P2P</h1>
-      <div class="sub">Nama: <strong id="lbl-name">-</strong> <button type="button" onclick="editName()">Ubah</button></div>
+      <strong>LocalChat Room</strong>
+      <div style="font-size:0.75rem;" id="lbl-user">-</div>
     </div>
-    <div class="badge"><span class="dot" id="dot"></span><span id="status">Offline</span></div>
+    <span id="status" style="font-size:0.8rem;">Offline</span>
   </header>
 
   <div class="toolbar">
-    <button class="btn btn-primary" type="button" onclick="openModal()">Hubungkan Wi-Fi (QR / SDP)</button>
-    <button class="btn btn-danger" type="button" onclick="clearDB()">Hapus Riwayat</button>
+    <button class="btn btn-primary" type="button" onclick="openModal()">Room Kode Pendek</button>
+    <button class="btn" type="button" onclick="changeName()">Ubah Nama</button>
+    <button class="btn btn-danger" type="button" onclick="clearDB()">Hapus Chat</button>
   </div>
 
   <div class="progress" id="progress"><div id="progress-fill"></div></div>
@@ -117,283 +51,94 @@
 
   <footer>
     <input type="file" id="file-input" hidden onchange="sendFile(event)" />
-    <button class="icon-btn" type="button" title="Kirim file" onclick="document.getElementById('file-input').click()">+</button>
-    <input type="text" id="msg-input" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter') sendText()" />
+    <button class="btn" type="button" onclick="document.getElementById('file-input').click()">+</button>
+    <input type="text" id="msg-input" placeholder="Ketik pesan..." onkeydown="if(event.key==='Enter') sendText()" />
     <button class="btn btn-primary" type="button" onclick="sendText()">Kirim</button>
   </footer>
 
   <div class="modal" id="modal">
     <div class="card">
-      <div class="card-head">
-        <h2>Pairing Wi-Fi Lokal</h2>
-        <button class="btn" type="button" onclick="closeModal()">Tutup</button>
-      </div>
-
-      <div style="display:flex; gap:8px; margin-bottom:12px;">
-        <button class="btn btn-primary" style="flex:1" type="button" onclick="initHost()">1. Host (Buat QR)</button>
-        <button class="btn" style="flex:1" type="button" onclick="initGuest()">2. Tamu (Scan QR)</button>
-      </div>
-
-      <div id="host-ui" style="display:none;">
-        <div class="box">
-          <p><strong>Langkah 1:</strong> Tunjukkan QR Offer ke HP Tamu (atau salin kode).</p>
-          <div class="qr-wrap">
-            <canvas id="qr-offer" class="qr-canvas" width="220" height="220"></canvas>
-            <div class="hint" id="qr-offer-note">Menyiapkan SDP...</div>
-          </div>
-          <textarea id="host-offer" readonly></textarea>
-          <button class="btn" style="width:100%; margin-top:6px;" type="button" onclick="copyField('host-offer')">Salin Kode Offer</button>
-        </div>
-        <div class="box">
-          <p><strong>Langkah 2:</strong> Scan QR Answer dari Tamu atau tempel kode balasan.</p>
-          <textarea id="host-answer-in" placeholder="Tempel kode Answer di sini..."></textarea>
-          <div style="display:flex; gap:6px; margin-top:6px;">
-            <button class="btn" type="button" onclick="startScan('host-answer-in')">Scan QR</button>
-            <button class="btn btn-primary" style="flex:1" type="button" onclick="applyAnswer()">Sambungkan</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="guest-ui" style="display:none;">
-        <div class="box">
-          <p><strong>Langkah 1:</strong> Scan QR Offer dari Host atau tempel kode Offer.</p>
-          <textarea id="guest-offer-in" placeholder="Tempel kode Offer di sini..."></textarea>
-          <div style="display:flex; gap:6px; margin-top:6px;">
-            <button class="btn" type="button" onclick="startScan('guest-offer-in')">Scan QR</button>
-            <button class="btn btn-primary" style="flex:1" type="button" onclick="createAnswer()">Buat Answer</button>
-          </div>
-        </div>
-        <div class="box" id="guest-answer-box" style="display:none;">
-          <p><strong>Langkah 2:</strong> Tunjukkan QR Answer ke Host (atau salin kode).</p>
-          <div class="qr-wrap">
-            <canvas id="qr-answer" class="qr-canvas" width="220" height="220"></canvas>
-            <div class="hint" id="qr-answer-note"></div>
-          </div>
-          <textarea id="guest-answer" readonly></textarea>
-          <button class="btn" style="width:100%; margin-top:6px;" type="button" onclick="copyField('guest-answer')">Salin Kode Answer</button>
-        </div>
-      </div>
-
-      <video id="qr-video" playsinline muted></video>
-      <div class="hint" id="scan-status" style="margin-top:6px;"></div>
+      <h3>Hubungkan Pakai Kode (6 Huruf)</h3>
+      <button class="btn btn-primary" type="button" onclick="createRoom()">Buat Room Baru</button>
+      <div class="code-box" id="room-code">-</div>
+      <hr />
+      <input id="join-code" maxlength="6" placeholder="MASUKKAN KODE" />
+      <button class="btn" type="button" onclick="joinRoom()">Gabung Room</button>
+      <div id="info" style="font-size:0.8rem; color:#475569;"></div>
+      <button class="btn" type="button" onclick="closeModal()">Tutup</button>
     </div>
   </div>
 
   <script>
-    let myName = localStorage.getItem("localchat_name");
-    if (!myName) {
-      myName = (prompt("Nama tampilan (misal: Kasir / Budi):", "User-" + Math.floor(100 + Math.random() * 900)) || "User").trim();
-      localStorage.setItem("localchat_name", myName);
-    }
-    const lblName = document.getElementById("lbl-name");
-    lblName.textContent = myName;
-    function editName() {
-      const next = prompt("Nama baru:", myName);
-      if (next && next.trim()) {
-        myName = next.trim();
-        localStorage.setItem("localchat_name", myName);
-        lblName.textContent = myName;
-      }
+    let myName = localStorage.getItem("lc_name") || ("User-" + Math.floor(100 + Math.random() * 900));
+    localStorage.setItem("lc_name", myName);
+    const lblUser = document.getElementById("lbl-user");
+    const updateUserLabel = () => { lblUser.textContent = myName; };
+    updateUserLabel();
+    function changeName() {
+      const n = prompt("Nama tampilan:", myName);
+      if (n && n.trim()) { myName = n.trim(); localStorage.setItem("lc_name", myName); updateUserLabel(); }
     }
 
-    const DB_NAME = "LocalChatOfflineDB";
-    const STORE = "messages";
     let db;
+    const reqDB = indexedDB.open("LocalChatRoomDB", 1);
+    reqDB.onupgradeneeded = (e) => e.target.result.createObjectStore("msgs", { keyPath: "id", autoIncrement: true });
+    reqDB.onsuccess = (e) => { db = e.target.result; renderAll(); };
 
-    function openDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const d = e.target.result;
-          if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: "id", autoIncrement: true });
-        };
-        req.onsuccess = (e) => { db = e.target.result; renderAll(); resolve(db); };
-        req.onerror = () => reject(req.error);
-      });
+    function saveMsg(m) {
+      return new Promise((r) => { const tx = db.transaction("msgs", "readwrite"); tx.objectStore("msgs").add(m); tx.oncomplete = r; });
     }
-
-    function addMsgDB(item) {
-      return new Promise((resolve) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).add(item);
-        tx.oncomplete = resolve;
-      });
-    }
-
     function renderAll() {
       const chat = document.getElementById("chat");
       chat.innerHTML = "";
-      const tx = db.transaction(STORE, "readonly");
-      tx.objectStore(STORE).getAll().onsuccess = (e) => {
-        e.target.result.forEach(renderMsg);
-        chat.scrollTop = chat.scrollHeight;
-      };
+      db.transaction("msgs", "readonly").objectStore("msgs").getAll().onsuccess = (e) => e.target.result.forEach(renderMsg);
     }
-
     function clearDB() {
-      if (!confirm("Hapus semua pesan dan file lokal di perangkat ini?")) return;
-      const tx = db.transaction(STORE, "readwrite");
-      tx.objectStore(STORE).clear();
+      if (!confirm("Hapus riwayat lokal?")) return;
+      const tx = db.transaction("msgs", "readwrite");
+      tx.objectStore("msgs").clear();
       tx.oncomplete = () => { document.getElementById("chat").innerHTML = ""; };
     }
-
     const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const fmtSize = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
-
     function renderMsg(m) {
       const chat = document.getElementById("chat");
-      const el = document.createElement("div");
-      el.className = "msg " + (m.isMe ? "me" : "peer");
+      const div = document.createElement("div");
+      div.className = "msg " + (m.isMe ? "me" : "");
       const t = new Date(m.ts).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
-      let body = `<div class="sender">${esc(m.sender)}</div>`;
-      if (m.kind === "text") {
-        body += `<div class="text">${esc(m.text)}</div>`;
-      } else {
+      let html = `<div class="sender">${esc(m.sender)}</div>`;
+      if (m.kind === "text") html += `<div>${esc(m.text)}</div>`;
+      else {
         const url = URL.createObjectURL(m.blob);
-        if ((m.mime || "").startsWith("image/")) body += `<img src="${url}" alt="${esc(m.name)}" />`;
-        body += `<a class="file-link" href="${url}" download="${esc(m.name)}">Unduh: <strong>${esc(m.name)}</strong> (${fmtSize(m.size)})</a>`;
+        if ((m.mime || "").startsWith("image/")) html += `<img src="${url}" alt="${esc(m.name)}" />`;
+        html += `<a class="file-link" href="${url}" download="${esc(m.name)}">Unduh: ${esc(m.name)}</a>`;
       }
-      body += `<div class="time">${t}</div>`;
-      el.innerHTML = body;
-      chat.appendChild(el);
+      html += `<div class="time">${t}</div>`;
+      div.innerHTML = html;
+      chat.appendChild(div);
       chat.scrollTop = chat.scrollHeight;
     }
 
-    function drawOfflineQr(canvasId, noteId, payload) {
-      const canvas = document.getElementById(canvasId);
-      const note = document.getElementById(noteId);
-      const ctx = canvas.getContext("2d");
-      const maxBytes = 420;
-      const bytes = new TextEncoder().encode(payload);
+    let pc = null, dc = null, pollTimer = null, incoming = null, chunks = [], recvBytes = 0;
+    const setStatus = (s) => { document.getElementById("status").textContent = s; };
+    const setInfo = (s) => { document.getElementById("info").textContent = s; };
+    const openModal = () => document.getElementById("modal").classList.add("open");
+    const closeModal = () => { clearInterval(pollTimer); document.getElementById("modal").classList.remove("open"); };
 
-      if (bytes.length > maxBytes) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        note.textContent = `SDP ${bytes.length} byte (melebihi batas QR ${maxBytes} byte). Gunakan Salin Kode di bawah.`;
-        return false;
-      }
-
-      const size = 29;
-      const grid = Array.from({ length: size }, () => Array(size).fill(0));
-      const setFinder = (r, c) => {
-        for (let dr = -1; dr <= 7; dr++) for (let dc = -1; dc <= 7; dc++) {
-          const rr = r + dr, cc = c + dc;
-          if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
-          const border = dr === -1 || dr === 7 || dc === -1 || dc === 7;
-          const outer = dr === 0 || dr === 6 || dc === 0 || dc === 6;
-          const inner = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
-          grid[rr][cc] = border ? 0 : (outer || inner ? 1 : 0);
-        }
-      };
-      setFinder(0, 0); setFinder(0, size - 7); setFinder(size - 7, 0);
-
-      let hash = 2166136261;
-      const bits = [];
-      const pushByte = (b) => {
-        hash ^= b; hash = Math.imul(hash, 16777619);
-        for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1);
-      };
-      pushByte(bytes.length & 0xff);
-      bytes.forEach(pushByte);
-      pushByte((hash >>> 24) & 0xff);
-      pushByte((hash >>> 16) & 0xff);
-
-      let bi = 0;
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-        if ((r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8)) continue;
-        const bit = bi < bits.length ? bits[bi++] : ((r * 13 + c * 7) % 2);
-        grid[r][c] = bit ^ ((r + c) % 2 === 0 ? 1 : 0);
-      }
-
-      const cell = Math.floor(canvas.width / size);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#0f172a";
-      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-        if (grid[r][c]) ctx.fillRect(c * cell, r * cell, cell, cell);
-      }
-      note.textContent = `QR lokal siap (${bytes.length} byte). Jika gagal terbaca, pakai Salin Kode.`;
-      return true;
+    function waitIce(conn) {
+      return new Promise((resolve) => {
+        if (conn.iceGatheringState === "complete") return resolve();
+        conn.addEventListener("icegatheringstatechange", () => {
+          if (conn.iceGatheringState === "complete") resolve();
+        });
+        setTimeout(resolve, 2500);
+      });
     }
 
-    let stream = null, scanTimer = null;
-    async function startScan(targetId) {
-      stopScan();
-      const status = document.getElementById("scan-status");
-      const video = document.getElementById("qr-video");
-      if (!("BarcodeDetector" in window)) {
-        status.textContent = "Browser tidak mendukung BarcodeDetector bawaan. Gunakan Salin & Tempel.";
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        video.srcObject = stream;
-        video.style.display = "block";
-        await video.play();
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        status.textContent = "Mengarahkan kamera ke QR...";
-        scanTimer = setInterval(async () => {
-          try {
-            const codes = await detector.detect(video);
-            if (codes && codes.length) {
-              document.getElementById(targetId).value = codes[0].rawValue;
-              status.textContent = "QR terbaca.";
-              stopScan();
-            }
-          } catch {}
-        }, 350);
-      } catch {
-        status.textContent = "Kamera gagal dibuka (pastikan HTTPS & izin aktif).";
-      }
-    }
-
-    function stopScan() {
-      if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
-      if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-      document.getElementById("qr-video").style.display = "none";
-    }
-
-    let pc = null, dc = null, incoming = null, chunks = [], recvBytes = 0;
-
-    function setStatus(ok, text) {
-      document.getElementById("dot").classList.toggle("ok", ok);
-      document.getElementById("status").textContent = text;
-    }
-
-    function openModal() { document.getElementById("modal").classList.add("open"); }
-    function closeModal() { stopScan(); document.getElementById("modal").classList.remove("open"); }
-    function copyField(id) {
-      const el = document.getElementById(id);
-      el.select();
-      navigator.clipboard?.writeText(el.value).catch(() => {});
-    }
-
-    function makePC(mode) {
-      if (pc) pc.close();
-      pc = new RTCPeerConnection({ iceServers: [] });
-      pc.onicecandidate = (e) => {
-        if (!e.candidate && pc.localDescription) {
-          const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
-          if (mode === "offer") {
-            document.getElementById("host-offer").value = encoded;
-            drawOfflineQr("qr-offer", "qr-offer-note", encoded);
-          } else {
-            document.getElementById("guest-answer").value = encoded;
-            document.getElementById("guest-answer-box").style.display = "block";
-            drawOfflineQr("qr-answer", "qr-answer-note", encoded);
-          }
-        }
-      };
-    }
-
-    function bindChannel(ch) {
+    function bindDC(ch) {
       dc = ch;
       dc.binaryType = "arraybuffer";
-      dc.onopen = () => {
-        setStatus(true, "Terhubung P2P");
-        closeModal();
-        dc.send(JSON.stringify({ kind: "hello", sender: myName }));
-      };
-      dc.onclose = () => setStatus(false, "Terputus");
+      dc.onopen = () => { clearInterval(pollTimer); setStatus("Terhubung"); closeModal(); dc.send(JSON.stringify({ kind: "hello", sender: myName })); };
+      dc.onclose = () => setStatus("Terputus");
       dc.onmessage = async (e) => {
         if (e.data instanceof ArrayBuffer) {
           if (!incoming) return;
@@ -402,53 +147,68 @@
           setProgress((recvBytes / incoming.size) * 100);
           if (recvBytes >= incoming.size) {
             const blob = new Blob(chunks, { type: incoming.mime });
-            const msg = { isMe: false, sender: incoming.sender, kind: "file", name: incoming.name, size: incoming.size, mime: incoming.mime, blob, ts: Date.now() };
-            await addMsgDB(msg); renderMsg(msg);
+            const m = { isMe: false, sender: incoming.sender, kind: "file", name: incoming.name, mime: incoming.mime, blob, ts: Date.now() };
+            await saveMsg(m); renderMsg(m);
             incoming = null; chunks = []; recvBytes = 0;
-            setTimeout(() => setProgress(0), 400);
+            setTimeout(() => setProgress(0), 300);
           }
           return;
         }
-        const data = JSON.parse(e.data);
-        if (data.kind === "hello") setStatus(true, "Terhubung: " + data.sender);
-        else if (data.kind === "file-meta") { incoming = data; chunks = []; recvBytes = 0; }
-        else if (data.kind === "text") {
-          const msg = { isMe: false, sender: data.sender, kind: "text", text: data.text, ts: Date.now() };
-          await addMsgDB(msg); renderMsg(msg);
-        }
+        const d = JSON.parse(e.data);
+        if (d.kind === "hello") setStatus("Terhubung: " + d.sender);
+        else if (d.kind === "file-meta") { incoming = d; chunks = []; recvBytes = 0; }
+        else if (d.kind === "text") { const m = { isMe: false, sender: d.sender, kind: "text", text: d.text, ts: Date.now() }; await saveMsg(m); renderMsg(m); }
       };
     }
 
-    async function initHost() {
-      document.getElementById("host-ui").style.display = "block";
-      document.getElementById("guest-ui").style.display = "none";
-      makePC("offer");
-      bindChannel(pc.createDataChannel("chat"));
+    async function createRoom() {
+      clearInterval(pollTimer);
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      bindDC(pc.createDataChannel("chat"));
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+      await waitIce(pc);
+
+      const res = await fetch("/api/signal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create", sdp: JSON.stringify(pc.localDescription) })
+      }).then((r) => r.json());
+
+      if (!res.ok) return setInfo("Gagal membuat room");
+      document.getElementById("room-code").textContent = res.code;
+      setInfo("Menunggu HP lain memasukkan kode...");
+
+      pollTimer = setInterval(async () => {
+        const data = await fetch(`/api/signal?code=${res.code}`).then((r) => r.json());
+        if (data.ok && data.answer && !pc.currentRemoteDescription) {
+          await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(data.answer)));
+          setInfo("Menyambungkan...");
+        }
+      }, 1500);
     }
 
-    async function applyAnswer() {
-      try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(document.getElementById("host-answer-in").value.trim()))));
-        await pc.setRemoteDescription(new RTCSessionDescription(desc));
-      } catch { alert("Kode Answer tidak valid."); }
-    }
+    async function joinRoom() {
+      clearInterval(pollTimer);
+      const code = document.getElementById("join-code").value.trim().toUpperCase();
+      if (!code) return setInfo("Isi kode dulu");
 
-    function initGuest() {
-      document.getElementById("guest-ui").style.display = "block";
-      document.getElementById("host-ui").style.display = "none";
-    }
+      const data = await fetch(`/api/signal?code=${code}`).then((r) => r.json());
+      if (!data.ok || !data.offer) return setInfo("Kode tidak ditemukan");
 
-    async function createAnswer() {
-      try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(document.getElementById("guest-offer-in").value.trim()))));
-        makePC("answer");
-        pc.ondatachannel = (ev) => bindChannel(ev.channel);
-        await pc.setRemoteDescription(new RTCSessionDescription(desc));
-        const ans = await pc.createAnswer();
-        await pc.setLocalDescription(ans);
-      } catch { alert("Kode Offer tidak valid."); }
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      pc.ondatachannel = (ev) => bindDC(ev.channel);
+      await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(data.offer)));
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      await waitIce(pc);
+
+      await fetch("/api/signal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-answer", code, sdp: JSON.stringify(pc.localDescription) })
+      });
+      setInfo("Menyambungkan...");
     }
 
     async function sendText() {
@@ -456,32 +216,29 @@
       const text = inp.value.trim();
       if (!text) return;
       inp.value = "";
-      const msg = { isMe: true, sender: myName, kind: "text", text, ts: Date.now() };
-      await addMsgDB(msg); renderMsg(msg);
+      const m = { isMe: true, sender: myName, kind: "text", text, ts: Date.now() };
+      await saveMsg(m); renderMsg(m);
       if (dc && dc.readyState === "open") dc.send(JSON.stringify({ kind: "text", sender: myName, text }));
     }
 
     async function sendFile(e) {
       const file = e.target.files[0];
       e.target.value = "";
-      if (!file) return;
-      if (!dc || dc.readyState !== "open") return alert("Hubungkan perangkat dulu sebelum mengirim file.");
-
-      const msg = { isMe: true, sender: myName, kind: "file", name: file.name, size: file.size, mime: file.type || "application/octet-stream", blob: file, ts: Date.now() };
-      await addMsgDB(msg); renderMsg(msg);
-
-      dc.send(JSON.stringify({ kind: "file-meta", sender: myName, name: file.name, size: file.size, mime: msg.mime }));
+      if (!file || !dc || dc.readyState !== "open") return alert("Hubungkan room dulu.");
+      const m = { isMe: true, sender: myName, kind: "file", name: file.name, mime: file.type || "application/octet-stream", blob: file, ts: Date.now() };
+      await saveMsg(m); renderMsg(m);
+      dc.send(JSON.stringify({ kind: "file-meta", sender: myName, name: file.name, size: file.size, mime: m.mime }));
       const buf = await file.arrayBuffer();
-      const chunkSize = 16384;
       let off = 0;
+      const chunk = 16384;
       const pump = () => {
         while (off < buf.byteLength) {
           if (dc.bufferedAmount > 65536) return setTimeout(pump, 20);
-          dc.send(buf.slice(off, off + chunkSize));
-          off += chunkSize;
+          dc.send(buf.slice(off, off + chunk));
+          off += chunk;
           setProgress((off / buf.byteLength) * 100);
         }
-        setTimeout(() => setProgress(0), 400);
+        setTimeout(() => setProgress(0), 300);
       };
       pump();
     }
@@ -492,8 +249,6 @@
       if (pct <= 0 || pct >= 100) { bar.style.display = "none"; fill.style.width = "0%"; }
       else { bar.style.display = "block"; fill.style.width = Math.min(100, pct) + "%"; }
     }
-
-    openDB();
   </script>
 </body>
 </html>
